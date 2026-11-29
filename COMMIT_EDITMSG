@@ -1,0 +1,7 @@
+Pierwsza wersja: rejestr zwrotow i reklamacji (v1)
+
+Aplikacja przegladarkowa (HTML/CSS/JS, IndexedDB) z dwoma rejestrami,
+terminami, zdjeciami, pulpitem i kopia zapasowa JSON.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QWHhvWQAgQGHhxwymTZNrf
