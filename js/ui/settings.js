@@ -1,5 +1,6 @@
 // Settings: deadlines, backup (export / import), browser storage, delete all data.
 import { T } from '../strings.js';
+import { buildDemoBackup } from '../demoData.js';
 import { applyBackup, backupFileName, buildBackup, validateBackup } from '../backup.js';
 import { countAll, deleteAllData, exportAll, getSettings, saveSettings } from '../repo.js';
 import { formatBytes, formatDateTime } from '../format.js';
@@ -78,6 +79,37 @@ function backupSection(settings) {
     }
   });
 
+  // Validates a parsed backup, asks for confirmation and replaces all data.
+  async function importRaw(raw) {
+    const result = validateBackup(raw);
+    if (!result.ok) {
+      const shown = result.errors.slice(0, 8);
+      const list = h('ul', {}, shown.map((e) => h('li', {}, e)), result.errors.length > shown.length ? h('li', {}, b.moreErrors(result.errors.length - shown.length)) : null);
+      await infoDialog(b.importErrorTitle, list);
+      return;
+    }
+
+    const current = await countAll();
+    const { summary, warnings } = result;
+    const notes = [...warnings];
+    if (!summary.includesPhotos) notes.push(b.importNoPhotos);
+    if (!summary.includesBankAccounts) notes.push(b.importNoBank);
+    const content = h(
+      'div',
+      {},
+      h('h2', {}, b.importConfirmTitle),
+      summary.exportedAt ? h('p', {}, b.importFileDate(formatDateTime(summary.exportedAt))) : null,
+      h('p', {}, b.importContents(summary.returns, summary.complaints, summary.photos)),
+      h('p', {}, b.importCurrent(current.cases, current.photos)),
+      notes.length ? h('ul', { class: 'banner banner-warn' }, notes.map((n) => h('li', {}, n))) : null,
+    );
+    if (!(await confirmDialog(content, { confirmLabel: b.importConfirmBtn, danger: true }))) return;
+
+    await applyBackup(result.data);
+    toast(b.imported, 'success');
+    navigate('#/pulpit');
+  }
+
   const importInput = h('input', { type: 'file', class: 'sr-only', id: 'import-input', accept: '.json,application/json' });
   const importLabel = h('label', { class: 'btn file-btn', for: 'import-input' }, b.importBtn);
 
@@ -94,38 +126,22 @@ function backupSection(settings) {
         await infoDialog(b.importErrorTitle, b.errors.notJson);
         return;
       }
-      const result = validateBackup(raw);
-      if (!result.ok) {
-        const shown = result.errors.slice(0, 8);
-        const list = h('ul', {}, shown.map((e) => h('li', {}, e)), result.errors.length > shown.length ? h('li', {}, b.moreErrors(result.errors.length - shown.length)) : null);
-        await infoDialog(b.importErrorTitle, list);
-        return;
-      }
-
-      const current = await countAll();
-      const { summary, warnings } = result;
-      const notes = [...warnings];
-      if (!summary.includesPhotos) notes.push(b.importNoPhotos);
-      if (!summary.includesBankAccounts) notes.push(b.importNoBank);
-      const content = h(
-        'div',
-        {},
-        h('h2', {}, b.importConfirmTitle),
-        summary.exportedAt ? h('p', {}, b.importFileDate(formatDateTime(summary.exportedAt))) : null,
-        h('p', {}, b.importContents(summary.returns, summary.complaints, summary.photos)),
-        h('p', {}, b.importCurrent(current.cases, current.photos)),
-        notes.length ? h('ul', { class: 'banner banner-warn' }, notes.map((n) => h('li', {}, n))) : null,
-      );
-      if (!(await confirmDialog(content, { confirmLabel: b.importConfirmBtn, danger: true }))) return;
-
-      await applyBackup(result.data);
-      toast(b.imported, 'success');
-      navigate('#/pulpit');
+      await importRaw(raw);
     } catch (err) {
       console.error(err);
       toast(b.importFailed + (err?.message ?? ''), 'error');
     } finally {
       importLabel.textContent = b.importBtn;
+    }
+  });
+
+  const demoBtn = h('button', { type: 'button', class: 'btn', id: 'demo-btn' }, b.demoBtn);
+  demoBtn.addEventListener('click', async () => {
+    try {
+      await importRaw(buildDemoBackup());
+    } catch (err) {
+      console.error(err);
+      toast(b.importFailed + (err?.message ?? ''), 'error');
     }
   });
 
@@ -144,6 +160,9 @@ function backupSection(settings) {
     h('h3', {}, b.importTitle),
     h('p', { class: 'muted' }, b.importHint),
     h('div', { class: 'photo-actions' }, importLabel, importInput),
+    h('h3', {}, b.demoTitle),
+    h('p', { class: 'muted' }, b.demoHint),
+    h('div', { class: 'photo-actions' }, demoBtn),
   );
 }
 
